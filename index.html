@@ -43,6 +43,7 @@ button.b.p{background:var(--gold);color:#14121f;font-weight:600}
 <button class="b" id="reset">Reset</button>
 <button class="b" id="hint">Hint (−30)</button>
 <button class="b p" id="submit">Submit</button>
+<button class="b" id="quit">Quit</button>
 </div>
 <p style="text-align:center;color:var(--muted);font-size:.85rem">Click a guest, then a seat. Click a seated guest to send them back. Satisfy every demand, then Submit.</p>
 </main>
@@ -139,14 +140,19 @@ $("submit").onclick=()=>{
   if(cons.every(c=>c.sat(seats))){
     const el=Math.floor((Date.now()-t0)/1000),gain=Math.max(50,200-el-hints*30);
     total+=gain;
-    if(total>best){
-      const n=prompt(`New high score! ${total} points — enter your name:`,"Player");
-      best=total;bestName=(n||"Player").slice(0,20);
-      try{localStorage.setItem("royal_banquet_hs",JSON.stringify({score:best,name:bestName}))}catch(e){}
-    }
     say(`🎉 Solved in ${el}s! +${gain} points. Next level...`,'var(--green)');render();
     level++;setTimeout(newPuzzle,1800);
   }else{say("Some demands are still unmet.",'var(--red)')}
+};
+$("quit").onclick=()=>{
+  const finalLevel=level,finalScore=total;
+  if(finalScore>best){
+    const n=prompt(`New high score! ${finalScore} points — enter your name:`,"Player");
+    best=finalScore;bestName=(n||"Player").slice(0,20);
+    try{localStorage.setItem("royal_banquet_hs",JSON.stringify({score:best,name:bestName}))}catch(e){}
+  }
+  level=1;total=0;newPuzzle();
+  say(`👑 You finished at Level ${finalLevel} with ${finalScore} Prestige points. A new game has started.`,'var(--gold)');
 };
 newPuzzle();
 </script>
