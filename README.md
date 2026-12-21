@@ -4,8 +4,6 @@ A **Constraint Satisfaction Problem (CSP)** puzzle game written in Python.
 You are the Master of Ceremonies: seat five royal guests at a table so that
 every guest's personal demand is satisfied.
 
-![Screenshot](docs/screenshot.png)
-
 ## How it works as a CSP
 
 | CSP element | In the game |
@@ -26,7 +24,6 @@ solvable. Higher levels give more clues. Live feedback marks each demand
 | `royal_banquet_desktop.py` | Desktop app (tkinter) |
 | `royal_banquet_frontend.py` | Notebook app (ipywidgets) |
 | `build_app.py` | Builds a double-clickable app with PyInstaller |
-| `docs/Royal_Banquet_Project_Report.pdf` | Full project report |
 
 ## Run it
 
