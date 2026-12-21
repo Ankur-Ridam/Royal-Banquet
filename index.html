@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Royal Banquet</title>
+<style>
+:root{--bg:#14121f;--card:#1f1c33;--on:#2a2547;--line:#3a3560;--text:#f1ecff;--muted:#8b86a8;--gold:#e6b94c;--green:#4ade80;--amber:#fbbf24;--red:#f87171}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{margin:4px 0;color:var(--gold);font-size:1.6rem;text-align:center}
+#stats{text-align:center;color:var(--muted);margin:6px 0 14px}
+#table{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.seat,.guest{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 4px;text-align:center;cursor:pointer;color:var(--text);font:inherit;min-height:84px}
+.seat small{display:block;color:var(--muted);font-size:.7rem}
+.seat .a,.guest .a{font-size:1.7rem;display:block}
+.seat.hover{border-color:var(--gold)}
+.sel{border-color:var(--gold)!important;background:var(--on)}
+.empty{color:var(--muted);font-size:.8rem}
+#tray{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0;min-height:84px}
+.guest{width:100px}
+#demands{list-style:none;padding:0;margin:0}
+#demands li{background:var(--card);border-left:5px solid var(--amber);border-radius:8px;padding:9px 12px;margin:6px 0}
+#demands li.satisfied{border-color:var(--green)}
+#demands li.violated{border-color:var(--red)}
+#demands span{float:right;font-size:.75rem;color:var(--muted)}
+#btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+button.b{background:var(--on);color:var(--text);border:0;border-radius:10px;padding:10px 18px;font:inherit;cursor:pointer}
+button.b.p{background:var(--gold);color:#14121f;font-weight:600}
+#msg{text-align:center;min-height:1.5em;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>👑 The Royal Banquet</h1>
+<div id="stats"></div>
+<div id="table"></div>
+<div id="tray"></div>
+<div id="msg"></div>
+<ul id="demands"></ul>
+<div id="btns">
+<button class="b" id="reset">Reset</button>
+<button class="b" id="hint">Hint (−30)</button>
+<button class="b p" id="submit">Submit</button>
+</div>
+<p style="text-align:center;color:var(--muted);font-size:.85rem">Click a guest, then a seat. Click a seated guest to send them back. Satisfy every demand, then Submit.</p>
+</main>
+<script>
+const GUESTS=["Arthur","Beatrice","Charles","Diana","Edward"],N=5,MAX_HINTS=5;
+const AV={Arthur:"🤴",Beatrice:"👸",Charles:"🎩",Diana:"💎",Edward:"⚔️"};
+const pos=(g,a)=>{const i=a.indexOf(g);return i<0?null:i};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+// Constraints: {guests, text, icon, sat(a), ok(a)}  sat = fully met, ok = not yet broken
+function adj(g1,g2,want){
+  const t=a=>{const p=pos(g1,a),q=pos(g2,a);return p===null||q===null?null:Math.abs(p-q)===1};
+  return{guests:[g1,g2],icon:want?"🤝":"🚫",text:`${g1} ${want?"must sit beside":"refuses to sit beside"} ${g2}`,
+    sat:a=>t(a)===want,ok:a=>{const v=t(a);return v===null||v===want}};
+}
+function ends(g,want){
+  const t=a=>{const p=pos(g,a);return p===null?null:(p===0||p===N-1)};
+  return{guests:[g],icon:want?"🪑":"🙅",text:`${g} ${want?"insists on an end seat":"will not sit at an end"}`,
+    sat:a=>t(a)===want,ok:a=>{const v=t(a);return v===null||v===want}};
+}
+function order(g1,g2){
+  return{guests:[g1,g2],icon:"➡️",text:`${g1} must sit to the left of ${g2}`,
+    sat:a=>{const p=pos(g1,a),q=pos(g2,a);return p!==null&&q!==null&&p<q},
+    ok:a=>{const p=pos(g1,a),q=pos(g2,a);return p===null||q===null||p<q}};
+}
+function exact(g,s){
+  return{guests:[g],icon:"📍",text:`${g} demands seat #${s+1}`,
+    sat:a=>a[s]===g,
+    ok:a=>{const p=pos(g,a);return p===null?(a[s]===null||a[s]===g):p===s}};
+}
+function generate(level){
+  const sol=shuffle(GUESTS.slice()),pool=[];
+  for(let i=0;i<N-1;i++)pool.push(adj(sol[i],sol[i+1],true));
+  for(let i=0;i<N;i++)for(let j=i+2;j<N;j++)pool.push(adj(sol[i],sol[j],false));
+  pool.push(ends(sol[0],true),ends(sol[N-1],true));
+  for(let i=1;i<N-1;i++)pool.push(ends(sol[i],false));
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++)pool.push(order(sol[i],sol[j]));
+  for(let i=0;i<N;i++)pool.push(exact(sol[i],i));
+  shuffle(pool);
+  const count=Math.min(3+level,8),chosen=[],cov=new Set();
+  for(const c of pool){if(chosen.length>=count)break;chosen.push(c);c.guests.forEach(g=>cov.add(g))}
+  for(const c of pool){if(cov.size>=N)break;if(!chosen.includes(c)&&c.guests.some(g=>!cov.has(g))){chosen.push(c);c.guests.forEach(g=>cov.add(g))}}
+  return{cons:chosen,sol};
+}
+
+let level=1,total=0,hints=0,t0=0,cons,sol,seats,sel=null,best=0,bestName="None";
+try{const d=JSON.parse(localStorage.getItem("royal_banquet_hs")||"{}");best=d.score||0;bestName=d.name||"None"}catch(e){}
+const $=id=>document.getElementById(id);
+const say=(t,c)=>{$("msg").textContent=t;$("msg").style.color=c||"var(--muted)"};
+
+function newPuzzle(){
+  ({cons,sol}=generate(level));seats=Array(N).fill(null);sel=null;hints=0;t0=Date.now();
+  say("Pick a guest, then a seat.");render();
+}
+function render(){
+  $("stats").textContent=`🏅 Level ${level}   ⭐ ${total}   🏆 Best ${best} (${bestName})`;
+  $("table").innerHTML="";
+  seats.forEach((g,i)=>{
+    const b=document.createElement("button");b.className="seat";
+    b.innerHTML=g?`<small>Seat ${i+1}</small><span class="a">${AV[g]}</span>${g}`:`<small>Seat ${i+1}</small><span class="a empty">＋</span><span class="empty">Empty</span>`;
+    b.onclick=()=>seatClick(i);$("table").appendChild(b);
+  });
+  $("tray").innerHTML="";
+  GUESTS.filter(g=>!seats.includes(g)).forEach(g=>{
+    const b=document.createElement("button");b.className="guest"+(sel===g?" sel":"");
+    b.innerHTML=`<span class="a">${AV[g]}</span>${g}`;
+    b.onclick=()=>{sel=sel===g?null:g;render()};$("tray").appendChild(b);
+  });
+  $("demands").innerHTML="";
+  cons.forEach(c=>{
+    const s=c.sat(seats)?"satisfied":c.ok(seats)?"pending":"violated";
+    const li=document.createElement("li");li.className=s;
+    li.innerHTML=`${c.icon} ${c.text}<span>${s}</span>`;$("demands").appendChild(li);
+  });
+}
+function seatClick(i){
+  if(sel){
+    if(seats[i])return say("That seat is taken. Click the guest to send them back first.",'var(--amber)');
+    seats[i]=sel;sel=null;say("");
+  }else if(seats[i]){seats[i]=null}
+  render();
+}
+$("reset").onclick=()=>{seats=Array(N).fill(null);sel=null;say("Table cleared.");render()};
+$("hint").onclick=()=>{
+  if(hints>=MAX_HINTS)return say("No more hints!",'var(--amber)');
+  const i=seats.findIndex((g,k)=>g!==sol[k]);
+  if(i<0)return say("Every seat already matches — no hint needed.",'var(--green)');
+  const g=sol[i],old=seats.indexOf(g);
+  if(old>=0)seats[old]=null;
+  seats[i]=g;hints++;say(`Hint: ${g} belongs in seat ${i+1}.`,'var(--gold)');render();
+};
+$("submit").onclick=()=>{
+  if(seats.includes(null))return say("Seat every guest first.",'var(--amber)');
+  if(cons.every(c=>c.sat(seats))){
+    const el=Math.floor((Date.now()-t0)/1000),gain=Math.max(50,200-el-hints*30);
+    total+=gain;
+    if(total>best){
+      const n=prompt(`New high score! ${total} points — enter your name:`,"Player");
+      best=total;bestName=(n||"Player").slice(0,20);
+      try{localStorage.setItem("royal_banquet_hs",JSON.stringify({score:best,name:bestName}))}catch(e){}
+    }
+    say(`🎉 Solved in ${el}s! +${gain} points. Next level...`,'var(--green)');render();
+    level++;setTimeout(newPuzzle,1800);
+  }else{say("Some demands are still unmet.",'var(--red)')}
+};
+newPuzzle();
+</script>
+</body>
+</html>
